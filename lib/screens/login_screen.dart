@@ -17,33 +17,59 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   String? _error;
 
-  void _login() async {
+  Future<void> _login() async {
+    if (_emailController.text.isEmpty ||
+        _passwordController.text.isEmpty) {
+      setState(() {
+        _error = "Ingrese usuario y contraseña";
+      });
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
     });
 
-    final success = await _apiService.login(
-      _emailController.text,
-      _passwordController.text,
-    );
+    try {
+      final result = await _apiService.login(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      ).timeout(const Duration(seconds: 15));
 
-    setState(() {
-      _loading = false;
-    });
+      if (!mounted) return;
 
-    if (success) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => HomeScreen(), // ❌ NO const
-        ),
-      );
-    } else {
       setState(() {
-        _error = 'Credenciales incorrectas';
+        _loading = false;
+      });
+
+      if (result == true) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => HomeScreen(),
+          ),
+        );
+      } else {
+        setState(() {
+          _error = "Credenciales incorrectas";
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+        _error = "Error de conexión:\n${e.toString()}";
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -65,11 +91,23 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 20),
             if (_error != null)
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            const SizedBox(height: 10),
             ElevatedButton(
               onPressed: _loading ? null : _login,
               child: _loading
-                  ? const CircularProgressIndicator()
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Text('Ingresar'),
             ),
           ],

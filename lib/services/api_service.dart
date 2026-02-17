@@ -9,6 +9,8 @@ class ApiService {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
       },
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
     ),
   );
 
@@ -25,21 +27,38 @@ class ApiService {
         },
       );
 
-      final token = response.data['token'];
-      final user = response.data['user'];
+      // 🔍 Validar estructura
+      if (response.statusCode == 200 &&
+          response.data != null &&
+          response.data['token'] != null &&
+          response.data['user'] != null) {
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', token);
-      await prefs.setInt('user_id', user['id']);
-      await prefs.setString('user_name', user['name']);
+        final token = response.data['token'];
+        final user = response.data['user'];
 
-      return true;
-    } catch (e) {
-      if (e is DioException) {
-        print('LOGIN ERROR: ${e.response?.statusCode}');
-        print(e.response?.data);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', token.toString());
+        await prefs.setInt('user_id', user['id']);
+        await prefs.setString('user_name', user['name']);
+
+        return true;
+      } else {
+        print("LOGIN ERROR: Respuesta inesperada");
+        print(response.data);
+        return false;
       }
-      return false;
+
+    } on DioException catch (e) {
+      if (e.response != null) {
+        print('LOGIN ERROR STATUS: ${e.response?.statusCode}');
+        print('LOGIN ERROR DATA: ${e.response?.data}');
+      } else {
+        print('LOGIN ERROR CONEXION: ${e.message}');
+      }
+      rethrow; // 👈 IMPORTANTE: ahora sí lanza el error real
+    } catch (e) {
+      print("LOGIN ERROR GENERAL: $e");
+      rethrow;
     }
   }
 
@@ -72,19 +91,20 @@ class ApiService {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',
         },
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
       ),
     );
   }
 
   /// =========================
-  /// CLIENTES  ✅ CORREGIDO
+  /// CLIENTES
   /// =========================
   Future<List<Map<String, dynamic>>> obtenerClientes() async {
     try {
       final dio = await dioWithToken();
       final response = await dio.get('/clientes');
 
-      // 👇 RESPUESTA REAL: { "clientes": [...] }
       final List lista = response.data['clientes'];
 
       return lista
@@ -92,17 +112,16 @@ class ApiService {
             (e) => Map<String, dynamic>.from(e),
           )
           .toList();
-    } catch (e) {
-      if (e is DioException) {
-        print('CLIENTES ERROR: ${e.response?.statusCode}');
-        print(e.response?.data);
-      }
+
+    } on DioException catch (e) {
+      print('CLIENTES ERROR: ${e.response?.statusCode}');
+      print(e.response?.data);
       throw Exception('No se pudieron cargar los clientes');
     }
   }
 
   /// =========================
-  /// COBRANZA POR CLIENTE Y FECHA ✅ CORREGIDO
+  /// COBRANZA
   /// =========================
   Future<List<Map<String, dynamic>>> obtenerCobranza(
     int clienteId,
@@ -118,7 +137,6 @@ class ApiService {
         },
       );
 
-      // 👇 RESPUESTA REAL: { "recibo": [...] }
       final List lista = response.data['recibo'];
 
       return lista
@@ -126,11 +144,10 @@ class ApiService {
             (e) => Map<String, dynamic>.from(e),
           )
           .toList();
-    } catch (e) {
-      if (e is DioException) {
-        print('COBRANZA ERROR: ${e.response?.statusCode}');
-        print(e.response?.data);
-      }
+
+    } on DioException catch (e) {
+      print('COBRANZA ERROR: ${e.response?.statusCode}');
+      print(e.response?.data);
       throw Exception('Error al consultar la cobranza');
     }
   }
